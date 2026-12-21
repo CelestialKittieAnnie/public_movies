@@ -37,7 +37,10 @@ def create_app(config_name=None):
     
     # Initialize extensions in the correct order
     db.init_app(app)
-    migrate.init_app(app)
+    migrate.init_app(app, db)
+
+    # Import models so Flask-Migrate / Alembic detects them
+    from . import models  # noqa: F401
     
     # Register blueprints (inside create_app, not at import time)
     app.register_blueprint(main_bp, url_prefix="/main")
