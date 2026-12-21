@@ -169,3 +169,12 @@ def update_profile():
     # Any fields outside ALLOWED_PROFILE_FIELDS (e.g. id, email, role, password_hash) are ignored.
     db.session.commit()
     return jsonify(_public_profile(user)), 200
+
+
+@auth_bp.route("/admin-test", methods=["GET"])
+@require_auth
+def admin_test():
+    user = db.session.get(User, g.user_id)
+    if user is None or user.role != "admin":
+        return _error("FORBIDDEN", "Admin access required", 403)
+    return jsonify({"ok": True}), 200
