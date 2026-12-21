@@ -11,3 +11,14 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(50), nullable=False, server_default="user")
     created_at = db.Column(db.DateTime, nullable=False, server_default=func.now())
+
+
+class Playlist(db.Model):
+    __tablename__ = "playlists"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    description = db.Column(db.String(500), nullable=True)
+    is_public = db.Column(db.Boolean, nullable=False, server_default="0")
+    created_at = db.Column(db.DateTime, nullable=False, server_default=func.now())
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
