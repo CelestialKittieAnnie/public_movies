@@ -12,6 +12,12 @@ class User(db.Model):
     role = db.Column(db.String(50), nullable=False, server_default="user")
     created_at = db.Column(db.DateTime, nullable=False, server_default=func.now())
 
+    playlists = db.relationship(
+        "Playlist",
+        back_populates="owner",
+        cascade="all, delete-orphan",
+    )
+
 
 class Playlist(db.Model):
     __tablename__ = "playlists"
@@ -22,3 +28,5 @@ class Playlist(db.Model):
     is_public = db.Column(db.Boolean, nullable=False, server_default="0")
     created_at = db.Column(db.DateTime, nullable=False, server_default=func.now())
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+
+    owner = db.relationship("User", back_populates="playlists")
