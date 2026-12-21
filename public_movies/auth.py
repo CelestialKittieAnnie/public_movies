@@ -36,8 +36,10 @@ def require_auth(fn):
             )
             g.user_id = int(payload["sub"])
             g.user_role = payload.get("role")
-        except (jwt.ExpiredSignatureError, jwt.InvalidTokenError, ValueError, TypeError):
-            return _error("UNAUTHORIZED", "Invalid or expired token", 401)
+        except jwt.ExpiredSignatureError:
+            return _error("UNAUTHORIZED", "Token has expired", 401)
+        except (jwt.InvalidTokenError, ValueError, TypeError):
+            return _error("UNAUTHORIZED", "Invalid token", 401)
 
         return fn(*args, **kwargs)
 
