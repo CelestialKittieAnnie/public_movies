@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
+from functools import wraps
 
 import jwt
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .extensions import db
@@ -12,6 +13,35 @@ auth_bp = Blueprint("auth", __name__)
 
 def _error(code: str, message: str, status: int):
     return jsonify({"code": code, "message": message}), status
+
+
+def require_auth(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        auth_header = request.headers.get("Authorization", "")
+        if not auth_header.startswith("Bearer "):
+            return _error("UNAUTHORIZED", "Missing or invalid Authorization header", 401)
+
+        token = auth_header[len("Bearer "):].strip()
+        if not token:
+            return _error("UNAUTHORIZED", "Missing bearer token", 401)
+
+        secret = current_app.config["JWT_SECRET"]
+        try:
+            payload = jwt.decode(
+                token,
+                secret,
+                algorithms=["HS256"],
+                options={"require": ["exp", "sub"]},
+            )
+            g.user_id = int(payload["sub"])
+            g.user_role = payload.get("role")
+        except (jwt.ExpiredSignatureError, jwt.InvalidTokenError, ValueError, TypeError):
+            return _error("UNAUTHORIZED", "Invalid or expired token", 401)
+
+        return fn(*args, **kwargs)
+
+    return wrapper
 
 
 @auth_bp.route("/register", methods=["POST"])
@@ -85,3 +115,9 @@ def login():
     }
     token = jwt.encode(payload, secret, algorithm="HS256")
     return jsonify({"access_token": token}), 200
+
+
+@auth_bp.route("/me", methods=["GET"])
+@require_auth
+def me():
+    return jsonify({"user_id": g.user_id, "role": g.user_role}), 200
