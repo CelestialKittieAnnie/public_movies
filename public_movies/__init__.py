@@ -8,6 +8,7 @@ load_dotenv()
 from .extensions import db, migrate
 from .main import main_bp
 from .auth import auth_bp
+from .playlists import playlists_bp
 from .config import config_map
 
 
@@ -46,5 +47,6 @@ def create_app(config_name=None):
     # Register blueprints (inside create_app, not at import time)
     app.register_blueprint(main_bp, url_prefix="/main")
     app.register_blueprint(auth_bp, url_prefix="/auth")
+    app.register_blueprint(playlists_bp, url_prefix="/playlists")
     
     return app
