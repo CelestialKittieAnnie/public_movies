@@ -1,5 +1,8 @@
-from flask import Blueprint, jsonify, request
-from werkzeug.security import generate_password_hash
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from flask import Blueprint, current_app, jsonify, request
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from .extensions import db
 from .models import User
@@ -53,3 +56,32 @@ def register():
         "email": user.email,
         "created_at": user.created_at.isoformat() if user.created_at else None,
     }), 201
+
+
+@auth_bp.route("/login", methods=["POST"])
+def login():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("BAD_REQUEST", "Invalid JSON body", 400)
+
+    email = data.get("email")
+    password = data.get("password")
+    if not isinstance(email, str) or not isinstance(password, str):
+        return _error("UNAUTHORIZED", "Invalid credentials", 401)
+
+    email = email.strip().lower()
+    user = User.query.filter_by(email=email).first()
+    if user is None or not check_password_hash(user.password_hash, password):
+        return _error("UNAUTHORIZED", "Invalid credentials", 401)
+
+    secret = current_app.config["JWT_SECRET"]
+    lifetime = current_app.config["JWT_LIFETIME_SECONDS"]
+    exp = int((datetime.now(timezone.utc) + timedelta(seconds=lifetime)).timestamp())
+
+    payload = {
+        "sub": str(user.id),
+        "role": user.role,
+        "exp": exp,
+    }
+    token = jwt.encode(payload, secret, algorithm="HS256")
+    return jsonify({"access_token": token}), 200

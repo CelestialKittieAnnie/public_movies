@@ -6,6 +6,7 @@ class Config:
 
     # Required secrets and database settings (must be set in .env)
     JWT_SECRET = os.environ.get("JWT_SECRET")
+    JWT_LIFETIME_SECONDS = int(os.environ.get("JWT_LIFETIME_SECONDS", "3600"))
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
