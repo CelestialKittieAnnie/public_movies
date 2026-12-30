@@ -1,0 +1,17 @@
+.venv
+.venv_rebuild
+.env
+public_movies/.env
+docker.env
+.git
+.gitignore
+__pycache__
+**/__pycache__
+*.pyc
+*.pyo
+instance/
+*.db
+*.sqlite
+*.sqlite3
+.pytest_cache
+.DS_Store
