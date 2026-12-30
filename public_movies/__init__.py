@@ -21,7 +21,6 @@ def create_app(config_name=None):
     config_class = config_map.get(config_name.lower()) or config_map["development"]
     app.config.from_object(config_class)
     print(f"Active config: {config_class.__name__}")
-    print(f"SQLALCHEMY_DATABASE_URI: {app.config['SQLALCHEMY_DATABASE_URI']}")
 
     db.init_app(app)
     migrate.init_app(app, db)

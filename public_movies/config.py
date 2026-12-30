@@ -6,6 +6,11 @@ class Config:
     JWT_LIFETIME_SECONDS = int(os.environ.get("JWT_LIFETIME_SECONDS", "3600"))
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {"connect_args": {"sslmode": os.environ["DB_SSLMODE"]}}
+        if os.environ.get("DB_SSLMODE")
+        else {}
+    )
 
 
 class DevelopmentConfig(Config):
