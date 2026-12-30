@@ -27,35 +27,62 @@ def _get_owned_playlist(playlist_id: int):
     return playlist, None
 
 
+def _validate_playlist_payload(data, partial: bool = False):
+    if not isinstance(data, dict):
+        return None, _error("BAD_REQUEST", "Invalid JSON body", 400)
+
+    if partial and not any(field in data for field in ("name", "description", "is_public")):
+        return None, _error("BAD_REQUEST", "Provide at least one updatable field", 400)
+
+    errors = {}
+    cleaned = {}
+
+    if not partial or "name" in data:
+        name = data.get("name")
+        if name is None or not isinstance(name, str):
+            errors["name"] = ["name is required and must be a string"]
+        else:
+            name = name.strip()
+            if not name or len(name) > 120:
+                errors["name"] = ["name must be between 1 and 120 characters"]
+            else:
+                cleaned["name"] = name
+
+    if "description" in data:
+        description = data["description"]
+        if description is not None:
+            if not isinstance(description, str) or len(description) > 500:
+                errors["description"] = ["description must be a string up to 500 characters"]
+            else:
+                cleaned["description"] = description.strip()
+        else:
+            cleaned["description"] = None
+
+    if not partial or "is_public" in data:
+        is_public = data.get("is_public", False) if not partial else data["is_public"]
+        if not isinstance(is_public, bool):
+            errors["is_public"] = ["is_public must be a boolean"]
+        else:
+            cleaned["is_public"] = is_public
+
+    if errors:
+        return None, _error("BAD_REQUEST", "Invalid playlist data", 400, errors)
+
+    return cleaned, None
+
+
 @playlists_bp.route("", methods=["POST"])
 @require_auth
 def create_playlist():
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return _error("BAD_REQUEST", "Invalid JSON body", 400)
-
-    name = data.get("name")
-    if name is None or not isinstance(name, str):
-        return _error("BAD_REQUEST", "name is required and must be a string", 400)
-    name = name.strip()
-    if not name or len(name) > 120:
-        return _error("BAD_REQUEST", "name must be between 1 and 120 characters", 400)
-
-    description = data.get("description")
-    if description is not None:
-        if not isinstance(description, str) or len(description) > 500:
-            return _error("BAD_REQUEST", "description must be a string up to 500 characters", 400)
-        description = description.strip()
-
-    is_public = data.get("is_public", False)
-    if not isinstance(is_public, bool):
-        return _error("BAD_REQUEST", "is_public must be a boolean", 400)
+    cleaned, err = _validate_playlist_payload(request.get_json(silent=True), partial=False)
+    if err is not None:
+        return err
 
     # Ownership is always derived from the verified JWT (g.user_id), never from client input.
     playlist = Playlist(
-        name=name,
-        description=description,
-        is_public=is_public,
+        name=cleaned["name"],
+        description=cleaned.get("description"),
+        is_public=cleaned["is_public"],
         user_id=g.user_id,
     )
     db.session.add(playlist)
@@ -87,35 +114,12 @@ def update_playlist(playlist_id: int):
     if err is not None:
         return err
 
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return _error("BAD_REQUEST", "Invalid JSON body", 400)
+    cleaned, err = _validate_playlist_payload(request.get_json(silent=True), partial=True)
+    if err is not None:
+        return err
 
-    if not any(field in data for field in ("name", "description", "is_public")):
-        return _error("BAD_REQUEST", "Provide at least one updatable field", 400)
-
-    if "name" in data:
-        name = data["name"]
-        if not isinstance(name, str):
-            return _error("BAD_REQUEST", "name must be a string", 400)
-        name = name.strip()
-        if not name or len(name) > 120:
-            return _error("BAD_REQUEST", "name must be between 1 and 120 characters", 400)
-        playlist.name = name
-
-    if "description" in data:
-        description = data["description"]
-        if description is not None:
-            if not isinstance(description, str) or len(description) > 500:
-                return _error("BAD_REQUEST", "description must be a string up to 500 characters", 400)
-            description = description.strip()
-        playlist.description = description
-
-    if "is_public" in data:
-        is_public = data["is_public"]
-        if not isinstance(is_public, bool):
-            return _error("BAD_REQUEST", "is_public must be a boolean", 400)
-        playlist.is_public = is_public
+    for field, value in cleaned.items():
+        setattr(playlist, field, value)
 
     db.session.commit()
     return jsonify(_serialize_playlist(playlist)), 200

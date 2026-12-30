@@ -11,8 +11,11 @@ from .models import User
 auth_bp = Blueprint("auth", __name__)
 
 
-def _error(code: str, message: str, status: int):
-    return jsonify({"code": code, "message": message}), status
+def _error(code: str, message: str, status: int, errors=None):
+    payload = {"code": code, "message": message}
+    if errors:
+        payload["errors"] = errors
+    return jsonify(payload), status
 
 
 def require_auth(fn):
