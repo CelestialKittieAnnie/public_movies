@@ -18,6 +18,15 @@ def _serialize_playlist(playlist: Playlist) -> dict:
     }
 
 
+def _get_owned_playlist(playlist_id: int):
+    playlist = db.session.get(Playlist, playlist_id)
+    if playlist is None:
+        return None, _error("NOT_FOUND", "Playlist not found", 404)
+    if playlist.user_id != g.user_id:
+        return None, _error("FORBIDDEN", "You do not have permission to access this playlist", 403)
+    return playlist, None
+
+
 @playlists_bp.route("", methods=["POST"])
 @require_auth
 def create_playlist():
@@ -65,18 +74,18 @@ def list_playlists():
 @playlists_bp.route("/<int:playlist_id>", methods=["GET"])
 @require_auth
 def get_playlist(playlist_id: int):
-    playlist = db.session.get(Playlist, playlist_id)
-    if playlist is None:
-        return _error("NOT_FOUND", "Playlist not found", 404)
+    playlist, err = _get_owned_playlist(playlist_id)
+    if err is not None:
+        return err
     return jsonify(_serialize_playlist(playlist)), 200
 
 
 @playlists_bp.route("/<int:playlist_id>", methods=["PATCH"])
 @require_auth
 def update_playlist(playlist_id: int):
-    playlist = db.session.get(Playlist, playlist_id)
-    if playlist is None:
-        return _error("NOT_FOUND", "Playlist not found", 404)
+    playlist, err = _get_owned_playlist(playlist_id)
+    if err is not None:
+        return err
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -115,9 +124,9 @@ def update_playlist(playlist_id: int):
 @playlists_bp.route("/<int:playlist_id>", methods=["DELETE"])
 @require_auth
 def delete_playlist(playlist_id: int):
-    playlist = db.session.get(Playlist, playlist_id)
-    if playlist is None:
-        return _error("NOT_FOUND", "Playlist not found", 404)
+    playlist, err = _get_owned_playlist(playlist_id)
+    if err is not None:
+        return err
 
     db.session.delete(playlist)
     db.session.commit()
