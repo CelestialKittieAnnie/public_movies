@@ -1,3 +1,5 @@
+import math
+
 from flask import Blueprint, g, jsonify, request
 
 from .auth import _error, require_auth
@@ -5,6 +7,10 @@ from .extensions import db
 from .models import Playlist
 
 playlists_bp = Blueprint("playlists", __name__)
+
+DEFAULT_PAGE = 1
+DEFAULT_PER_PAGE = 10
+MAX_PER_PAGE = 50
 
 
 def _serialize_playlist(playlist: Playlist) -> dict:
@@ -91,11 +97,64 @@ def create_playlist():
     return jsonify(_serialize_playlist(playlist)), 201
 
 
+def _parse_pagination_params(args):
+    errors = {}
+
+    raw_page = args.get("page")
+    if raw_page is None:
+        page = DEFAULT_PAGE
+    else:
+        try:
+            if "_" in raw_page or raw_page.strip() != raw_page:
+                raise ValueError
+            page = int(raw_page)
+            if page <= 0:
+                errors["page"] = ["page must be a positive integer"]
+        except ValueError:
+            page = None
+            errors["page"] = ["page must be an integer"]
+
+    raw_per_page = args.get("per_page")
+    if raw_per_page is None:
+        per_page = DEFAULT_PER_PAGE
+    else:
+        try:
+            if "_" in raw_per_page or raw_per_page.strip() != raw_per_page:
+                raise ValueError
+            per_page = int(raw_per_page)
+            if per_page <= 0:
+                errors["per_page"] = ["per_page must be a positive integer"]
+            elif per_page > MAX_PER_PAGE:
+                errors["per_page"] = [f"per_page must be at most {MAX_PER_PAGE}"]
+        except ValueError:
+            per_page = None
+            errors["per_page"] = ["per_page must be an integer"]
+
+    if errors:
+        return None, None, _error("BAD_REQUEST", "Invalid pagination parameters", 400, errors)
+
+    return page, per_page, None
+
+
 @playlists_bp.route("", methods=["GET"])
 @require_auth
 def list_playlists():
-    playlists = Playlist.query.filter_by(user_id=g.user_id).all()
-    return jsonify([_serialize_playlist(p) for p in playlists]), 200
+    page, per_page, err = _parse_pagination_params(request.args)
+    if err is not None:
+        return err
+
+    base_query = Playlist.query.filter_by(user_id=g.user_id).order_by(Playlist.id.asc())
+    total = base_query.count()
+    pages = math.ceil(total / per_page) if total else 0
+    playlists = base_query.limit(per_page).offset((page - 1) * per_page).all()
+
+    return jsonify({
+        "items": [_serialize_playlist(p) for p in playlists],
+        "page": page,
+        "per_page": per_page,
+        "total": total,
+        "pages": pages,
+    }), 200
 
 
 @playlists_bp.route("/<int:playlist_id>", methods=["GET"])
