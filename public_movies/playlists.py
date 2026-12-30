@@ -69,3 +69,56 @@ def get_playlist(playlist_id: int):
     if playlist is None:
         return _error("NOT_FOUND", "Playlist not found", 404)
     return jsonify(_serialize_playlist(playlist)), 200
+
+
+@playlists_bp.route("/<int:playlist_id>", methods=["PATCH"])
+@require_auth
+def update_playlist(playlist_id: int):
+    playlist = db.session.get(Playlist, playlist_id)
+    if playlist is None:
+        return _error("NOT_FOUND", "Playlist not found", 404)
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("BAD_REQUEST", "Invalid JSON body", 400)
+
+    if not any(field in data for field in ("name", "description", "is_public")):
+        return _error("BAD_REQUEST", "Provide at least one updatable field", 400)
+
+    if "name" in data:
+        name = data["name"]
+        if not isinstance(name, str):
+            return _error("BAD_REQUEST", "name must be a string", 400)
+        name = name.strip()
+        if not name or len(name) > 120:
+            return _error("BAD_REQUEST", "name must be between 1 and 120 characters", 400)
+        playlist.name = name
+
+    if "description" in data:
+        description = data["description"]
+        if description is not None:
+            if not isinstance(description, str) or len(description) > 500:
+                return _error("BAD_REQUEST", "description must be a string up to 500 characters", 400)
+            description = description.strip()
+        playlist.description = description
+
+    if "is_public" in data:
+        is_public = data["is_public"]
+        if not isinstance(is_public, bool):
+            return _error("BAD_REQUEST", "is_public must be a boolean", 400)
+        playlist.is_public = is_public
+
+    db.session.commit()
+    return jsonify(_serialize_playlist(playlist)), 200
+
+
+@playlists_bp.route("/<int:playlist_id>", methods=["DELETE"])
+@require_auth
+def delete_playlist(playlist_id: int):
+    playlist = db.session.get(Playlist, playlist_id)
+    if playlist is None:
+        return _error("NOT_FOUND", "Playlist not found", 404)
+
+    db.session.delete(playlist)
+    db.session.commit()
+    return "", 204
