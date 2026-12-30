@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-from flask import Flask
+from flask import Flask, jsonify
 
 load_dotenv()
 
@@ -30,5 +30,9 @@ def create_app(config_name=None):
     app.register_blueprint(main_bp, url_prefix="/main")
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(playlists_bp, url_prefix="/playlists")
+
+    @app.errorhandler(404)
+    def not_found(_err):
+        return jsonify({"code": "NOT_FOUND", "message": "Resource not found"}), 404
 
     return app

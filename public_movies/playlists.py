@@ -60,3 +60,12 @@ def create_playlist():
 def list_playlists():
     playlists = Playlist.query.filter_by(user_id=g.user_id).all()
     return jsonify([_serialize_playlist(p) for p in playlists]), 200
+
+
+@playlists_bp.route("/<int:playlist_id>", methods=["GET"])
+@require_auth
+def get_playlist(playlist_id: int):
+    playlist = db.session.get(Playlist, playlist_id)
+    if playlist is None:
+        return _error("NOT_FOUND", "Playlist not found", 404)
+    return jsonify(_serialize_playlist(playlist)), 200
