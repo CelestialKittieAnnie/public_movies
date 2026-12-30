@@ -56,3 +56,76 @@ flask db upgrade
 ```
 
 This will create/update the `instance/dev.db` SQLite database when using the default development fallback.
+
+## Running with Docker Compose (Flask + Postgres)
+
+### Prerequisites
+
+- Docker and Docker Compose (`docker compose version`)
+- Python is optional if you only run the app via Compose
+
+### Setup
+
+```bash
+git clone https://github.com/CelestialKittieAnnie/public_movies.git
+cd public_movies
+cp .env.example .env
+```
+
+Edit `.env` (never commit it) and set:
+
+- `FLASK_CONFIG=production`
+- `FLASK_APP=public_movies:create_app()`
+- `JWT_SECRET` (strong random secret)
+- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` (used by both the `db` service and the `web` service's `DATABASE_URL`)
+- `PORT=8000`
+- `DATABASE_URL=postgresql+psycopg://<user>:<password>@localhost:5432/<db>` (for optional host-side commands; Compose automatically sets host to `db`)
+
+### Start the stack and run migrations
+
+```bash
+docker compose up --build -d
+docker compose exec web flask db upgrade
+```
+
+### Verify health, auth, and playlists
+
+```bash
+curl -i http://localhost:8000/main/health
+
+curl -i -X POST http://localhost:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"demo@example.com","password":"Password123!"}'
+
+curl -i -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"demo@example.com","password":"Password123!"}'
+
+curl -i http://localhost:8000/auth/me \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+
+curl -i -X POST http://localhost:8000/playlists \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Noir Picks","description":"Classic public domain films","is_public":true}'
+
+curl -i http://localhost:8000/playlists \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### Persistence check
+
+```bash
+docker compose down
+docker compose up -d
+docker compose exec web flask db upgrade
+curl -i http://localhost:8000/playlists -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+Previously created playlists should still appear with the same IDs because Postgres stores data in the named `pgdata` volume (do not pass `-v` to `docker compose down`).
+
+### Troubleshooting
+
+- **Web can't reach DB:** Ensure `DATABASE_URL` inside Compose uses host `db` (the service name), not `localhost`.
+- **Migrations fail:** Run `docker compose exec web flask db upgrade` inside the `web` container after `db` is healthy.
+
